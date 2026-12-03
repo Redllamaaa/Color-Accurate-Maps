@@ -12,7 +12,6 @@
         "defaultRequire": 1
     },
     "mixins": [
-        "BlockStateMixin",
         "BrightnessInvoker",
         "MapColorInvoker",
         "MapItemMixin"

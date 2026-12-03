@@ -10,39 +10,5 @@
 
 package mod.syconn.accuratemaps.util;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.MapColor;
-
-public class AdditionalMapColor extends MapColor {
-
-    private final int blockState;
-    private final BlockPos pos;
-
-    public AdditionalMapColor(MapColor original, BlockState blockState, BlockPos pos) {
-        super(original.id, original.col);
-        this.blockState = Block.getId(blockState);
-        this.pos = pos;
-    }
-
-    public int getBlockState() {
-        return blockState;
-    }
-
-    public BlockPos getPos() {
-        return pos;
-    }
-
-    public static int getRenderColor(int color, Brightness brightness) {
-        int i = brightness.modifier;
-        int r = (color >> 16 & 255) * i / 255;
-        int g = (color >> 8 & 255) * i / 255;
-        int b = (color & 255) * i / 255;
-        //? if >=26.1 {
-        return 0xFF000000 | r << 16 | g << 8 | b;
-        //? } else {
-        /*return 0xFF000000 | b << 16 | g << 8 | r;
-         *///? }
-    }
+public record AdditionalMapColor(int blockState, long pos) {
 }

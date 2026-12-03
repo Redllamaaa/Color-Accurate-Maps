@@ -13,7 +13,6 @@ package mod.syconn.accuratemaps.platform.fabric;
 import mod.syconn.accuratemaps.util.AdditionalMapData;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -32,15 +31,14 @@ public class FabricAccurateMaps implements ModInitializer {
 
         ServerPlayNetworking.registerGlobalReceiver(RequestMap.TYPE, ((payload, context) -> {
             var id = payload.id();
-            var accurateMapState = context.server().overworld().getDataStorage().computeIfAbsent(AdditionalMapData.type(id));
-            var nbt = accurateMapState.clientSave(new CompoundTag());
-            ServerPlayNetworking.send(context.player(), new ReceiveMap(id, nbt));
+            var data = context.server().overworld().getDataStorage().computeIfAbsent(AdditionalMapData.type(id));
+            ServerPlayNetworking.send(context.player(), new ReceiveMap(id, data));
         }));
     }
 
-    public record ReceiveMap(MapId id, CompoundTag nbt) implements CustomPacketPayload {
+    public record ReceiveMap(MapId id, AdditionalMapData data) implements CustomPacketPayload {
         public static final CustomPacketPayload.Type<ReceiveMap> TYPE = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("accuratemaps", "receive_color_accurate_map"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, ReceiveMap> CODEC = StreamCodec.composite(MapId.STREAM_CODEC, ReceiveMap::id, ByteBufCodecs.COMPOUND_TAG, ReceiveMap::nbt, ReceiveMap::new);
+        public static final StreamCodec<RegistryFriendlyByteBuf, ReceiveMap> CODEC = StreamCodec.composite(MapId.STREAM_CODEC, ReceiveMap::id, ByteBufCodecs.fromCodec(AdditionalMapData.CODEC), ReceiveMap::data, ReceiveMap::new);
 
         @Override
         public @NotNull Type<? extends CustomPacketPayload> type() {

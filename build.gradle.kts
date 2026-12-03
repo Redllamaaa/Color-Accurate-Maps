@@ -5,9 +5,15 @@ plugins {
     id("gg.meza.stonecraft")
 }
 
-modSettings {
-    accessWidenerLocation = project.rootProject.layout.projectDirectory.file("src/main/resources/accesswideners/26.3.accesswidener")
+dependencies {
+    testImplementation("org.junit.jupiter:junit-jupiter:5.10.0")
+}
 
+tasks.test {
+    useJUnitPlatform()
+}
+
+modSettings {
     clientOptions {
         fov = 90
         guiScale = 3

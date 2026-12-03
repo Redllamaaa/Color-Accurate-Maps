@@ -11,16 +11,38 @@
 package mod.syconn.accuratemaps.platform.fabric;
 
 import mod.syconn.accuratemaps.client.ClientAccurateMaps;
-import mod.syconn.accuratemaps.util.AdditionalMapData;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.game.ClientboundMapItemDataPacket;
+import net.minecraft.world.level.saveddata.maps.MapId;
+
+import java.util.HashMap;
+import java.util.Map;
 
 public class FabricClientAccurateMaps implements ClientModInitializer {
+    private static final Map<MapId, Long> lastRequestedMapTicks = new HashMap<>();
 
     public static void onMapUpdate(ClientboundMapItemDataPacket packet) {
-        if (ClientPlayNetworking.canSend(FabricAccurateMaps.RequestMap.TYPE)) ClientPlayNetworking.send(new FabricAccurateMaps.RequestMap(packet.mapId()));
+        requestMapData(packet.mapId());
+    }
+
+    public static void onMapDisplayed(int id) {
+        requestMapData(new MapId(id));
+    }
+
+    private static void requestMapData(MapId id) {
+        var level = Minecraft.getInstance().level;
+        if (level == null || !ClientPlayNetworking.canSend(FabricAccurateMaps.RequestMap.TYPE)) return;
+
+        long now = level.getGameTime();
+        Long lastRequest = lastRequestedMapTicks.get(id);
+        if (lastRequest == null || now - lastRequest >= 20) {
+            // shortcut: refreshes full snapshots once per second; switch to deltas if bandwidth becomes costly.
+            lastRequestedMapTicks.put(id, now);
+            ClientPlayNetworking.send(new FabricAccurateMaps.RequestMap(id));
+        }
     }
 
     @Override
@@ -28,10 +50,11 @@ public class FabricClientAccurateMaps implements ClientModInitializer {
         ClientPlayConnectionEvents.JOIN.register(((handler, sender, client) -> {
             if(ClientAccurateMaps.isStateColorMapEmpty()) ClientAccurateMaps.paintBlockColorMap(client);
             ClientAccurateMaps.clearMapData();
+            lastRequestedMapTicks.clear();
         }));
 
         ClientPlayNetworking.registerGlobalReceiver(FabricAccurateMaps.ReceiveMap.TYPE, ((payload, context) -> context.client().execute(() -> {
-            ClientAccurateMaps.putMapData(payload.id().id(), AdditionalMapData.clientRead(payload.nbt()));
+            ClientAccurateMaps.putMapData(payload.id().id(), payload.data());
             var client = context.client();
             if (client.level != null) {
                 var mapData = client.level.getMapData(payload.id());
