@@ -22,4 +22,16 @@ class AdditionalMapDataTest {
         assertEquals(42, copy.getStates()[pixel]);
         assertEquals(pos, BlockPos.of(copy.getPositions()[pixel]));
     }
+
+    @Test
+    void copyFromDuplicatesSamples() {
+        var src = new AdditionalMapData();
+        src.setBlock(1, 2, new AdditionalMapColor(7, 99L));
+        var dst = new AdditionalMapData();
+        dst.copyFrom(src);
+
+        assertEquals(7, dst.getStates()[1 + 2 * 128]);
+        assertEquals(99L, dst.getPositions()[1 + 2 * 128]);
+        assertTrue(dst.isDirty());
+    }
 }

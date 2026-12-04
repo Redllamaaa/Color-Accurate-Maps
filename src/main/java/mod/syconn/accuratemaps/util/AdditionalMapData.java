@@ -58,6 +58,12 @@ public class AdditionalMapData extends SavedData {
         }
     }
 
+    public void copyFrom(AdditionalMapData other) {
+        System.arraycopy(other.positions, 0, positions, 0, positions.length);
+        System.arraycopy(other.states, 0, states, 0, states.length);
+        setDirty();
+    }
+
     public int[] getStates() {
         return states;
     }

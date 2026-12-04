@@ -112,7 +112,9 @@ public class ClientAccurateMaps {
                     var blockPos = BlockPos.of(additionalData.getPositions()[k]);
 
                     int pixel;
-                    if (!blockState.isAir()) {
+                    // States without a sampled texture color (fully transparent, failed to load) fall back to the vanilla color.
+                    var savedColor = stateColorMap.get(blockState);
+                    if (!blockState.isAir() && savedColor != null) {
                         var sources = Minecraft.getInstance().getBlockColors().getTintSources(blockState);
                         var tintColor = sources.isEmpty() ? 0xFFFFFF : sources.get(0).colorInWorld(blockState, Minecraft.getInstance().level, blockPos) & 0xFFFFFF;
 
@@ -120,7 +122,6 @@ public class ClientAccurateMaps {
                             if (tintColor == 0xFFFFFF && !sources.isEmpty()) tintColor = sources.get(0).color(blockState) & 0xFFFFFF;
                             if (tintColor == 0xFFFFFF) tintColor = 0x3F76E4;
                         }
-                        var savedColor = stateColorMap.getOrDefault(blockState, 0);
                         var multipliedColor = getMultipliedColor(tintColor, savedColor);
                         pixel = getRenderColor(multipliedColor, brightness);
                     }

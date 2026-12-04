@@ -26,6 +26,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -49,6 +50,17 @@ public class MapItemMixin {
     private void loadAdditionalMapData(ItemStack itemStack, ServerLevel level, Entity owner, EquipmentSlot slot, CallbackInfo ci) {
         var id = itemStack.get(DataComponents.MAP_ID);
         if (id != null) additionalMapData = level.getServer().overworld().getDataStorage().computeIfAbsent(AdditionalMapData.type(id));
+    }
+
+    // Locking a map copies its colors to a new map id, so carry the block data over too.
+    @WrapOperation(method = "lockMap", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;setMapData(Lnet/minecraft/world/level/saveddata/maps/MapId;Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;)V"))
+    private static void accuratemaps$copyOnLock(ServerLevel level, MapId newId, MapItemSavedData data, Operation<Void> original, @Local(argsOnly = true) ItemStack map) {
+        var oldId = map.get(DataComponents.MAP_ID);
+        if (oldId != null) {
+            var storage = level.getServer().overworld().getDataStorage();
+            storage.computeIfAbsent(AdditionalMapData.type(newId)).copyFrom(storage.computeIfAbsent(AdditionalMapData.type(oldId)));
+        }
+        original.call(level, newId, data);
     }
 
     @WrapOperation(method = "update", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getMapColor(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/material/MapColor;"))
