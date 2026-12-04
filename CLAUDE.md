@@ -42,3 +42,5 @@ The server records which block produced each map pixel. The client fetches that 
 5. **Rendering**: `MapInstanceMixin` cancels vanilla `updateTextureIfNeeded` whenever additional data exists for that map, and `ClientAccurateMaps.updateTexture` paints each pixel as texture color × tint color (from `BlockColors` tint sources, with a fallback for water) × `MapColor.Brightness`. Air pixels keep the vanilla color.
 
 `MapColorInvoker` and `BrightnessInvoker` are `@Invoker` mixins for the private `byIdUnsafe` lookups. Client-only mixins go in the `client` array of `accuratemaps.mixins.json`. The client mixins currently import the Fabric platform classes directly, so a NeoForge target would need its own platform layer.
+
+`platform/fabric/MapUpgrade` registers `/accuratemaps upgrade|restore` (op-only). It rescans loaded terrain under a held *locked* map and writes only `AdditionalMapData` (never vanilla colors), keeping a pixel only if the block's `MapColor` matches what the map recorded. The first run snapshots the data to `accurate_map_<id>_backup`; `restore` copies it back. Its pixel-to-world math must stay identical to vanilla `MapItem.update` (plain int division).

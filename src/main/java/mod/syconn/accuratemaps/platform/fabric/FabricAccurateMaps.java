@@ -26,6 +26,8 @@ public class FabricAccurateMaps implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        MapUpgrade.register();
+
         PayloadTypeRegistry.serverboundPlay().register(RequestMap.TYPE, RequestMap.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ReceiveMap.TYPE, ReceiveMap.CODEC);
 

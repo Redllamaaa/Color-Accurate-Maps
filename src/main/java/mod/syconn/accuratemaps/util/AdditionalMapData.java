@@ -33,8 +33,17 @@ public class AdditionalMapData extends SavedData {
     ).apply(instance, AdditionalMapData::new));
 
     public static SavedDataType<AdditionalMapData> type(MapId id) {
+        return type("accurate_map_" + id.key());
+    }
+
+    /** Snapshot taken before the rescan command first rewrites a map's data. */
+    public static SavedDataType<AdditionalMapData> backupType(MapId id) {
+        return type("accurate_map_" + id.key() + "_backup");
+    }
+
+    private static SavedDataType<AdditionalMapData> type(String path) {
         return new SavedDataType<>(
-                Identifier.fromNamespaceAndPath("accuratemaps", "accurate_map_" + id.key()),
+                Identifier.fromNamespaceAndPath("accuratemaps", path),
                 AdditionalMapData::new,
                 CODEC,
                 DataFixTypes.SAVED_DATA_FORCED_CHUNKS
