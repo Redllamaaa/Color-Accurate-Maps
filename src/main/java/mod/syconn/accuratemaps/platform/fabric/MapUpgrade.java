@@ -22,7 +22,9 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.saveddata.maps.MapId;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * /accuratemaps upgrade|restore: gives an already-locked map its accurate colors by rescanning the
@@ -34,8 +36,8 @@ public class MapUpgrade {
     public static void register() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(
                 Commands.literal("accuratemaps").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                        .then(Commands.literal("upgrade").executes(ctx -> run(ctx, true)))
-                        .then(Commands.literal("restore").executes(ctx -> run(ctx, false)))));
+                        .then(Commands.literal("upgrade").executes(MapUpgrade::upgrade))
+                        .then(Commands.literal("restore").executes(MapUpgrade::restore))));
     }
 
     /** World X/Z of a map pixel's first block; plain int division, exactly as vanilla MapItem.update does it. */
@@ -49,26 +51,34 @@ public class MapUpgrade {
         return (stored & 0xFF) >> 2;
     }
 
-    private static int run(CommandContext<CommandSourceStack> ctx, boolean upgrade) throws CommandSyntaxException {
-        var source = ctx.getSource();
+    private static MapId heldMap(CommandSourceStack source) throws CommandSyntaxException {
         var player = source.getPlayerOrException();
         var stack = player.getMainHandItem().is(Items.FILLED_MAP) ? player.getMainHandItem() : player.getOffhandItem();
-        var id = stack.get(DataComponents.MAP_ID);
+        return stack.get(DataComponents.MAP_ID);
+    }
+
+    private static int restore(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        var source = ctx.getSource();
+        var id = heldMap(source);
+        if (id == null) return fail(source, "Hold a filled map.");
+        var storage = source.getServer().overworld().getDataStorage();
+        var backup = storage.get(AdditionalMapData.backupType(id));
+        if (backup == null) return fail(source, "No backup exists for this map.");
+        var current = storage.computeIfAbsent(AdditionalMapData.type(id));
+        current.copyFrom(backup);
+        push(source, id, current);
+        return ok(source, "Restored the backup for map " + id.key() + ".");
+    }
+
+    private static int upgrade(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        var source = ctx.getSource();
+        var id = heldMap(source);
         if (id == null) return fail(source, "Hold a filled map.");
         var server = source.getServer();
         var data = server.overworld().getMapData(id);
         if (data == null) return fail(source, "Map data not found.");
-
         var storage = server.overworld().getDataStorage();
         var current = storage.computeIfAbsent(AdditionalMapData.type(id));
-
-        if (!upgrade) {
-            var backup = storage.get(AdditionalMapData.backupType(id));
-            if (backup == null) return fail(source, "No backup exists for this map.");
-            current.copyFrom(backup);
-            push(source, id, current);
-            return ok(source, "Restored the backup for map " + id.key() + ".");
-        }
 
         if (!data.locked) return fail(source, "Only locked maps need this; hold an unlocked map and it updates itself.");
         var level = server.getLevel(data.dimension);
@@ -83,9 +93,9 @@ public class MapUpgrade {
             for (int px = 0; px < 128; px++) {
                 int expected = recordedColorId(data.colors[px + pz * 128]);
                 if (expected == 0) continue;
+                if (!isLoaded(level, data.centerX, data.centerZ, data.scale, px, pz)) { unloaded++; continue; }
                 var result = sample(level, data.centerX, data.centerZ, data.scale, px, pz, expected);
-                if (result == null) unloaded++;
-                else if (result == MISMATCH) mismatched++;
+                if (result == null) mismatched++;
                 else { current.setBlock(px, pz, result); filled++; }
             }
         }
@@ -94,14 +104,16 @@ public class MapUpgrade {
                 + " changed since the map was made. Re-run near the unloaded parts; '/accuratemaps restore' undoes it.");
     }
 
-    private static final AdditionalMapColor MISMATCH = new AdditionalMapColor(0, 0);
+    private static boolean isLoaded(ServerLevel level, int centerX, int centerZ, int scale, int px, int pz) {
+        var chunk = level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(blockOrigin(centerX, px, scale)), SectionPos.blockToSectionCoord(blockOrigin(centerZ, pz, scale)));
+        return chunk != null && !chunk.isEmpty();
+    }
 
-    /** Mirrors vanilla's per-pixel scan on loaded chunks only; null if the chunk isn't loaded. */
+    /** Mirrors vanilla's per-pixel scan (chunk must be loaded); null if the block found no longer has the recorded color. */
     private static AdditionalMapColor sample(ServerLevel level, int centerX, int centerZ, int scale, int px, int pz, int expected) {
         int blocksPerPixel = 1 << scale;
         int x0 = blockOrigin(centerX, px, scale), z0 = blockOrigin(centerZ, pz, scale);
         var chunk = level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(x0), SectionPos.blockToSectionCoord(z0));
-        if (chunk == null || chunk.isEmpty()) return null;
 
         var counts = new LinkedHashMap<Integer, Integer>();
         var samples = new LinkedHashMap<Integer, AdditionalMapColor>();
@@ -122,9 +134,8 @@ public class MapUpgrade {
                 samples.put(colorId, new AdditionalMapColor(Block.getId(state), pos.asLong()));
             }
         }
-        int best = -1, bestCount = 0;
-        for (var e : counts.entrySet()) if (e.getValue() > bestCount) { best = e.getKey(); bestCount = e.getValue(); }
-        return best == expected ? samples.get(best) : MISMATCH;
+        int best = Collections.max(counts.entrySet(), Map.Entry.comparingByValue()).getKey();
+        return best == expected ? samples.get(best) : null;
     }
 
     // Locked maps never send map packets, so push the new data to everyone who can receive it.
