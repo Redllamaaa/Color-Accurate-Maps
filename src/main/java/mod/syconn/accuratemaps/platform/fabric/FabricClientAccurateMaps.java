@@ -25,7 +25,8 @@ public class FabricClientAccurateMaps implements ClientModInitializer {
     private static final Map<MapId, Long> lastRequestedMapTicks = new HashMap<>();
 
     public static void onMapUpdate(ClientboundMapItemDataPacket packet) {
-        requestMapData(packet.mapId());
+        // Frames and held maps get decoration-only packets every few seconds; only a color patch means pixels changed.
+        if (packet.colorPatch().isPresent()) requestMapData(packet.mapId());
     }
 
     public static void onMapDisplayed(int id) {
