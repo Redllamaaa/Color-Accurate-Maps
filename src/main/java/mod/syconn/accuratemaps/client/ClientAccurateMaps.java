@@ -100,6 +100,7 @@ public class ClientAccurateMaps {
 
     public static void updateTexture(DynamicTexture texture, MapItemSavedData data, AdditionalMapData additionalData) {
         if (texture.getPixels() != null) {
+            var mc = Minecraft.getInstance();
             for (int i = 0; i < 128; ++i) {
                 for (int j = 0; j < 128; ++j) {
                     int k = i + j * 128;
@@ -114,8 +115,8 @@ public class ClientAccurateMaps {
                     // States without a sampled texture color (fully transparent, failed to load) fall back to the vanilla color.
                     var savedColor = stateColorMap.get(blockState);
                     if (!blockState.isAir() && savedColor != null) {
-                        var sources = Minecraft.getInstance().getBlockColors().getTintSources(blockState);
-                        var tintColor = sources.isEmpty() ? 0xFFFFFF : sources.get(0).colorInWorld(blockState, Minecraft.getInstance().level, blockPos) & 0xFFFFFF;
+                        var sources = mc.getBlockColors().getTintSources(blockState);
+                        var tintColor = sources.isEmpty() ? 0xFFFFFF : sources.get(0).colorInWorld(blockState, mc.level, blockPos) & 0xFFFFFF;
 
                         if (blockState.is(Blocks.WATER)) {
                             if (tintColor == 0xFFFFFF && !sources.isEmpty()) tintColor = sources.get(0).color(blockState) & 0xFFFFFF;
