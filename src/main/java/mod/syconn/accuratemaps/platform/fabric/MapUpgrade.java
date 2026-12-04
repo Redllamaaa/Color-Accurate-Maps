@@ -17,6 +17,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.MapColor;
@@ -93,8 +94,10 @@ public class MapUpgrade {
             for (int px = 0; px < 128; px++) {
                 int expected = recordedColorId(data.colors[px + pz * 128]);
                 if (expected == 0) continue;
-                if (!isLoaded(level, data.centerX, data.centerZ, data.scale, px, pz)) { unloaded++; continue; }
-                var result = sample(level, data.centerX, data.centerZ, data.scale, px, pz, expected);
+                int x0 = blockOrigin(data.centerX, px, data.scale), z0 = blockOrigin(data.centerZ, pz, data.scale);
+                var chunk = level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(x0), SectionPos.blockToSectionCoord(z0));
+                if (chunk == null || chunk.isEmpty()) { unloaded++; continue; }
+                var result = sample(level, chunk, x0, z0, data.scale, expected);
                 if (result == null) mismatched++;
                 else { current.setBlock(px, pz, result); filled++; }
             }
@@ -104,16 +107,9 @@ public class MapUpgrade {
                 + " changed since the map was made. Re-run near the unloaded parts; '/accuratemaps restore' undoes it.");
     }
 
-    private static boolean isLoaded(ServerLevel level, int centerX, int centerZ, int scale, int px, int pz) {
-        var chunk = level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(blockOrigin(centerX, px, scale)), SectionPos.blockToSectionCoord(blockOrigin(centerZ, pz, scale)));
-        return chunk != null && !chunk.isEmpty();
-    }
-
     /** Mirrors vanilla's per-pixel scan (chunk must be loaded); null if the block found no longer has the recorded color. */
-    private static AdditionalMapColor sample(ServerLevel level, int centerX, int centerZ, int scale, int px, int pz, int expected) {
+    private static AdditionalMapColor sample(ServerLevel level, LevelChunk chunk, int x0, int z0, int scale, int expected) {
         int blocksPerPixel = 1 << scale;
-        int x0 = blockOrigin(centerX, px, scale), z0 = blockOrigin(centerZ, pz, scale);
-        var chunk = level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(x0), SectionPos.blockToSectionCoord(z0));
 
         var counts = new LinkedHashMap<Integer, Integer>();
         var samples = new LinkedHashMap<Integer, AdditionalMapColor>();
