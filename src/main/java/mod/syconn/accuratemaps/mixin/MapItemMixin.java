@@ -22,7 +22,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MapItem;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
@@ -71,11 +73,11 @@ public class MapItemMixin {
     }
 
     @WrapOperation(method = "update", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;updateColor(IIB)Z"))
-    private boolean accuratemaps$recordBlock(MapItemSavedData instance, int i, int j, byte b, Operation<Boolean> original, @Local MapColor color) {
+    private boolean accuratemaps$recordBlock(MapItemSavedData instance, int i, int j, byte b, Operation<Boolean> original, @Local MapColor color, @Local(argsOnly = true) Level level) {
         var samples = accuratemaps$samples.get();
         var sample = samples.get(color.id);
         samples.clear();
-        if (sample != null) additionalMapData.setBlock(i, j, sample);
+        if (sample != null) additionalMapData.setBlock(i, j, sample, level.getBiome(BlockPos.of(sample.pos())).unwrapKey().map(ResourceKey::identifier).orElse(null));
         return original.call(instance, i, j, b);
     }
 }

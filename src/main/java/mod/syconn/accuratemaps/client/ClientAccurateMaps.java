@@ -15,12 +15,14 @@ import mod.syconn.accuratemaps.mixin.BrightnessInvoker;
 import mod.syconn.accuratemaps.mixin.MapColorInvoker;
 import mod.syconn.accuratemaps.util.AdditionalMapData;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.RandomSource;
@@ -116,7 +118,11 @@ public class ClientAccurateMaps {
                     var savedColor = stateColorMap.get(blockState);
                     if (!blockState.isAir() && savedColor != null) {
                         var sources = mc.getBlockColors().getTintSources(blockState);
-                        var tintColor = sources.isEmpty() ? 0xFFFFFF : sources.get(0).colorInWorld(blockState, mc.level, blockPos) & 0xFFFFFF;
+                        var biomeId = additionalData.getBiome(k);
+                        var biome = biomeId == null || mc.level == null ? null : mc.level.registryAccess().lookupOrThrow(Registries.BIOME).getValue(biomeId);
+                        // The recorded biome keeps tints right when the mapped chunks aren't loaded; unknown biomes use the live world.
+                        BlockAndTintGetter tintLevel = biome != null ? new FixedBiomeTintGetter(biome) : mc.level;
+                        var tintColor = sources.isEmpty() ? 0xFFFFFF : sources.get(0).colorInWorld(blockState, tintLevel, blockPos) & 0xFFFFFF;
 
                         if (blockState.is(Blocks.WATER)) {
                             if (tintColor == 0xFFFFFF && !sources.isEmpty()) tintColor = sources.get(0).color(blockState) & 0xFFFFFF;

@@ -18,7 +18,11 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.level.saveddata.maps.MapId;
 
+import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 
@@ -26,11 +30,23 @@ public class AdditionalMapData extends SavedData {
 
     private long[] positions = new long[16384];
     private int[] states = new int[16384];
+    // The biome each sampled block was in, so tints don't depend on which chunks the client has loaded.
+    // Stored as ids in a small palette plus one byte per pixel (0 = unknown, else palette index + 1).
+    private List<Identifier> biomePalette = new ArrayList<>();
+    private byte[] biomes = new byte[16384];
 
     public static final Codec<AdditionalMapData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.LONG_STREAM.xmap(LongStream::toArray, Arrays::stream).fieldOf("positions").forGetter(data -> data.positions),
-            Codec.INT_STREAM.xmap(IntStream::toArray, Arrays::stream).fieldOf("states").forGetter(data -> data.states)
+            Codec.INT_STREAM.xmap(IntStream::toArray, Arrays::stream).fieldOf("states").forGetter(data -> data.states),
+            Identifier.CODEC.listOf().optionalFieldOf("biome_palette", List.of()).forGetter(data -> data.biomePalette),
+            Codec.BYTE_BUFFER.xmap(AdditionalMapData::toArray, ByteBuffer::wrap).optionalFieldOf("biomes").forGetter(data -> Optional.of(data.biomes))
     ).apply(instance, AdditionalMapData::new));
+
+    private static byte[] toArray(ByteBuffer buffer) {
+        var bytes = new byte[buffer.remaining()];
+        buffer.get(bytes);
+        return bytes;
+    }
 
     public static SavedDataType<AdditionalMapData> type(MapId id) {
         return type(id, "");
@@ -53,23 +69,46 @@ public class AdditionalMapData extends SavedData {
     public AdditionalMapData() {
     }
 
-    public AdditionalMapData(long[] positions, int[] states) {
+    public AdditionalMapData(long[] positions, int[] states, List<Identifier> biomePalette, Optional<byte[]> biomes) {
         this.positions = positions;
         this.states = states;
+        this.biomePalette = new ArrayList<>(biomePalette);
+        this.biomes = biomes.filter(bytes -> bytes.length == 16384).orElseGet(() -> new byte[16384]);
     }
 
-    public void setBlock(int x, int z, AdditionalMapColor color) {
+    public void setBlock(int x, int z, AdditionalMapColor color, Identifier biome) {
         int pixel = x + z * 128;
-        if (positions[pixel] != color.pos() || states[pixel] != color.blockState()) {
+        byte biomeIndex = biomeIndex(biome);
+        if (positions[pixel] != color.pos() || states[pixel] != color.blockState() || biomes[pixel] != biomeIndex) {
             positions[pixel] = color.pos();
             states[pixel] = color.blockState();
+            biomes[pixel] = biomeIndex;
             setDirty();
         }
+    }
+
+    private byte biomeIndex(Identifier biome) {
+        if (biome == null) return 0;
+        int index = biomePalette.indexOf(biome);
+        if (index < 0) {
+            if (biomePalette.size() >= 255) return 0;
+            biomePalette.add(biome);
+            index = biomePalette.size() - 1;
+        }
+        return (byte) (index + 1);
+    }
+
+    /** The biome recorded for a pixel, or null when unknown (data from before biomes were stored). */
+    public Identifier getBiome(int pixel) {
+        int index = biomes[pixel] & 0xFF;
+        return index == 0 || index > biomePalette.size() ? null : biomePalette.get(index - 1);
     }
 
     public void copyFrom(AdditionalMapData other) {
         System.arraycopy(other.positions, 0, positions, 0, positions.length);
         System.arraycopy(other.states, 0, states, 0, states.length);
+        System.arraycopy(other.biomes, 0, biomes, 0, biomes.length);
+        biomePalette = new ArrayList<>(other.biomePalette);
         setDirty();
     }
 

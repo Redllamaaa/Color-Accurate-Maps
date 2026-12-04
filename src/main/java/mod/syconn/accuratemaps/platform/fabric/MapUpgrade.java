@@ -13,6 +13,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -99,7 +100,7 @@ public class MapUpgrade {
                 if (chunk == null || chunk.isEmpty()) { unloaded++; continue; }
                 var result = sample(level, chunk, x0, z0, data.scale, expected);
                 if (result == null) mismatched++;
-                else { current.setBlock(px, pz, result); filled++; }
+                else { current.setBlock(px, pz, result, level.getBiome(BlockPos.of(result.pos())).unwrapKey().map(ResourceKey::identifier).orElse(null)); filled++; }
             }
         }
         push(source, id, current);
