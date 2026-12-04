@@ -14,7 +14,6 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -24,6 +23,7 @@ import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.saveddata.maps.MapId;
 
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -112,7 +112,7 @@ public class MapUpgrade {
         int blocksPerPixel = 1 << scale;
 
         var counts = new LinkedHashMap<Integer, Integer>();
-        var samples = new LinkedHashMap<Integer, AdditionalMapColor>();
+        var samples = new HashMap<Integer, AdditionalMapColor>();
         var pos = new BlockPos.MutableBlockPos();
         for (int dx = 0; dx < blocksPerPixel; dx++) {
             for (int dz = 0; dz < blocksPerPixel; dz++) {

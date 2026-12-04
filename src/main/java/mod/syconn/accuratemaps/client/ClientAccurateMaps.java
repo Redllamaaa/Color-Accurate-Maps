@@ -32,13 +32,12 @@ import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 public class ClientAccurateMaps {
 
-    private static final Map<Integer, AdditionalMapData> mapData = new LinkedHashMap<>();
-    private static final Map<BlockState, Integer> stateColorMap = new LinkedHashMap<>();
+    private static final Map<Integer, AdditionalMapData> mapData = new HashMap<>();
+    private static final Map<BlockState, Integer> stateColorMap = new HashMap<>();
 
     public static void paintBlockColorMap(Minecraft client) {
         var modelSet = client.getModelManager().getBlockStateModelSet();
