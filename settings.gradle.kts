@@ -13,16 +13,16 @@ pluginManagement {
 
 plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0" // Checks for Up to Data Gradle
-    id("gg.meza.stonecraft") version "1.12.7"
-    id("dev.kikugie.stonecutter") version "0.9.8"
+    id("gg.meza.stonecraft") version "1.15.15"
+    id("dev.kikugie.stonecutter") version "0.10.1"
 }
 
 stonecutter {
     centralScript = "build.gradle.kts"
     kotlinController = true
     shared {
-        version("26.3-fabric", "26.3")
-        vcsVersion = "26.3-fabric"
+        version("26.4-fabric", "26.4")
+        vcsVersion = "26.4-fabric"
     }
     create(rootProject)
 }

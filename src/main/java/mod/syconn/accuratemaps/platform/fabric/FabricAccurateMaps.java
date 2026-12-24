@@ -5,7 +5,7 @@
  *
  * Based on Accurate Maps by D4rkness_King / lucaargolo
  * (https://github.com/lucaargolo/accurate-maps), MPL-2.0.
- * Rewritten in Java for Minecraft 26.3 Fabric.
+ * Rewritten in Java for Minecraft 26.4 Fabric.
  */
 
 package mod.syconn.accuratemaps.platform.fabric;
@@ -14,6 +14,7 @@ import mod.syconn.accuratemaps.util.AdditionalMapData;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.resources.Identifier;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -40,7 +41,7 @@ public class FabricAccurateMaps implements ModInitializer {
 
     public record ReceiveMap(MapId id, AdditionalMapData data) implements CustomPacketPayload {
         public static final CustomPacketPayload.Type<ReceiveMap> TYPE = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("accuratemaps", "receive_color_accurate_map"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, ReceiveMap> CODEC = StreamCodec.composite(MapId.STREAM_CODEC, ReceiveMap::id, ByteBufCodecs.fromCodec(AdditionalMapData.CODEC), ReceiveMap::data, ReceiveMap::new);
+        public static final StreamCodec<RegistryFriendlyByteBuf, ReceiveMap> CODEC = StreamCodec.composite(MapId.STREAM_CODEC, ReceiveMap::id, ByteBufCodecs.fromCodec(AdditionalMapData.CODEC, NbtAccounter::defaultQuota), ReceiveMap::data, ReceiveMap::new);
 
         @Override
         public @NotNull Type<? extends CustomPacketPayload> type() {

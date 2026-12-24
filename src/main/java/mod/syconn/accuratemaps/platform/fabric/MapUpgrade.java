@@ -6,6 +6,7 @@ import mod.syconn.accuratemaps.util.AdditionalMapColor;
 import mod.syconn.accuratemaps.util.AdditionalMapData;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -37,7 +38,7 @@ public class MapUpgrade {
 
     public static void register() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(
-                Commands.literal("accuratemaps").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                Commands.literal("accuratemaps").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("upgrade").executes(MapUpgrade::upgrade))
                         .then(Commands.literal("restore").executes(MapUpgrade::restore))));
     }

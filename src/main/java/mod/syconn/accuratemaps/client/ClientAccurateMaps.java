@@ -10,11 +10,11 @@
 
 package mod.syconn.accuratemaps.client;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import mod.syconn.accuratemaps.util.AdditionalMapData;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.util.ARGB;
@@ -31,10 +31,8 @@ public class ClientAccurateMaps {
 
     private static final Map<Integer, AdditionalMapData> mapData = new HashMap<>();
 
-    public static void updateTexture(DynamicTexture texture, MapItemSavedData data, AdditionalMapData additionalData) {
-        var pixels = texture.getPixels();
-        if (pixels == null) return;
-
+    /** Recolors a map image vanilla has just drawn, leaving every pixel that isn't grass, foliage or water as it is. */
+    public static void recolor(NativeImage pixels, MapItemSavedData data, AdditionalMapData additionalData) {
         var level = Minecraft.getInstance().level;
         var biomes = level.registryAccess().lookupOrThrow(Registries.BIOME);
         var plains = new FixedBiomeTintGetter(biomes.getValueOrThrow(Biomes.PLAINS));
@@ -45,18 +43,15 @@ public class ClientAccurateMaps {
             var state = Block.stateById(additionalData.getStates()[k]);
             var pos = BlockPos.of(additionalData.getPositions()[k]);
 
-            int argb = MapColor.getColorFromPackedId(packed);
             // Unrecorded pixels, and ones recorded for a block the map no longer shows, stay vanilla.
             if ((vanilla == MapColor.GRASS || vanilla == MapColor.PLANT || vanilla == MapColor.WATER) && state.getMapColor(level, pos) == vanilla) {
                 var biomeId = additionalData.getBiome(k);
                 var biome = biomeId == null ? null : biomes.getValue(biomeId);
                 // The recorded biome keeps tints right when the mapped chunks aren't loaded; unknown biomes use the live world.
                 var color = biomeColor(vanilla, state, pos, biome != null ? new FixedBiomeTintGetter(biome) : level, plains);
-                argb = ARGB.scaleRGB(ARGB.opaque(color), MapColor.Brightness.byId(packed & 3).modifier);
+                pixels.setPixel(k % 128, k / 128, ARGB.scaleRGB(ARGB.opaque(color), MapColor.Brightness.byId(packed & 3).modifier));
             }
-            pixels.setPixel(k % 128, k / 128, argb);
         }
-        texture.upload();
     }
 
     private static int biomeColor(MapColor vanilla, BlockState state, BlockPos pos, BlockAndTintGetter tints, BlockAndTintGetter plains) {

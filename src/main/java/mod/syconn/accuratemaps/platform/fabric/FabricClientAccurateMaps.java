@@ -5,7 +5,7 @@
  *
  * Based on Accurate Maps by D4rkness_King / lucaargolo
  * (https://github.com/lucaargolo/accurate-maps), MPL-2.0.
- * Rewritten in Java for Minecraft 26.3 Fabric.
+ * Rewritten in Java for Minecraft 26.4 Fabric.
  */
 
 package mod.syconn.accuratemaps.platform.fabric;
