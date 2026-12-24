@@ -23,6 +23,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.saveddata.maps.MapId;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -39,7 +40,9 @@ public class MapUpgrade {
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(
                 Commands.literal("accuratemaps").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("upgrade").executes(MapUpgrade::upgrade))
-                        .then(Commands.literal("restore").executes(MapUpgrade::restore))));
+                        .then(Commands.literal("restore").executes(MapUpgrade::restore))
+                        .then(Commands.literal("vanilla").executes(ctx -> setVanilla(ctx, true)))
+                        .then(Commands.literal("biome").executes(ctx -> setVanilla(ctx, false)))));
     }
 
     /** World X/Z of a map pixel's first block; plain int division, exactly as vanilla MapItem.update does it. */
@@ -59,6 +62,25 @@ public class MapUpgrade {
         return stack.get(DataComponents.MAP_ID);
     }
 
+    /** Only switches what is shown: never scans, so a locked map still needs upgrade to get colors it never recorded. */
+    private static int setVanilla(CommandContext<CommandSourceStack> ctx, boolean vanilla) throws CommandSyntaxException {
+        var source = ctx.getSource();
+        var id = heldMap(source);
+        if (id == null) return fail(source, "Hold a filled map.");
+        var overworld = source.getServer().overworld();
+        if (overworld.getMapData(id) == null) return fail(source, "Map data not found.");
+        var data = overworld.getDataStorage().computeIfAbsent(AdditionalMapData.type(id));
+        data.setVanilla(vanilla);
+        if (!vanilla && Arrays.stream(data.getStates()).allMatch(state -> state == 0))
+            return ok(source, "Map " + id.id() + " will show biome colors, but none are recorded yet. Hold it in its area, or run '/accuratemaps upgrade' there if it's locked.");
+        return ok(source, "Map " + id.id() + " and all its copies now show " + (vanilla
+                ? "vanilla colors. '/accuratemaps biome' switches back." : "biome colors. '/accuratemaps vanilla' switches back."));
+    }
+
+    private static String vanillaNote(AdditionalMapData data) {
+        return data.isVanilla() ? " It's set to vanilla colors, so this won't show until you run '/accuratemaps biome'." : "";
+    }
+
     private static int restore(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         var source = ctx.getSource();
         var id = heldMap(source);
@@ -68,7 +90,7 @@ public class MapUpgrade {
         if (backup == null) return fail(source, "No backup exists for this map.");
         var current = storage.computeIfAbsent(AdditionalMapData.type(id));
         current.copyFrom(backup);
-        return ok(source, "Restored the backup for map " + id.key() + ".");
+        return ok(source, "Restored the backup for map " + id.id() + "." + vanillaNote(current));
     }
 
     private static int upgrade(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
@@ -103,8 +125,8 @@ public class MapUpgrade {
             }
         }
         current.markChanged();
-        return ok(source, "Map " + id.key() + ": " + filled + " pixels filled, " + unloaded + " in unloaded chunks, " + mismatched
-                + " changed since the map was made. Re-run near the unloaded parts; '/accuratemaps restore' undoes it.");
+        return ok(source, "Map " + id.id() + ": " + filled + " pixels filled, " + unloaded + " in unloaded chunks, " + mismatched
+                + " changed since the map was made. Re-run near the unloaded parts; '/accuratemaps restore' undoes it." + vanillaNote(current));
     }
 
     /** Mirrors vanilla's per-pixel scan (chunk must be loaded); null if the block found no longer has the recorded color. */

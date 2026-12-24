@@ -87,4 +87,44 @@ class AdditionalMapDataTest {
         data.copyFrom(new AdditionalMapData()); // locking a map, or restoring a backup
         assertTrue(data.hasNewsFor(viewer, 20));
     }
+
+    @Test
+    void vanillaSwitchIsSavedAndOffByDefault() {
+        var data = new AdditionalMapData();
+        data.setBlock(1, 2, new AdditionalMapColor(7, 99L), PLAINS);
+        data.setVanilla(true);
+        var json = AdditionalMapData.CODEC.encodeStart(JsonOps.INSTANCE, data).getOrThrow().getAsJsonObject();
+        var copy = AdditionalMapData.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+        assertTrue(copy.isVanilla());
+        assertEquals(7, copy.getStates()[1 + 2 * 128]); // what was recorded stays, for switching back
+
+        json.remove("vanilla"); // saved before the switch existed
+        assertFalse(AdditionalMapData.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow().isVanilla());
+    }
+
+    @Test
+    void viewersHearAboutTheVanillaSwitchButNotAboutChangesBehindIt() {
+        var viewer = new Object();
+        var data = new AdditionalMapData();
+        data.markChanged();
+        data.markSent(viewer, 0);
+
+        data.setVanilla(true);
+        assertTrue(data.hasNewsFor(viewer, 20));
+        data.markSent(viewer, 20);
+        data.markChanged(); // still recording, but nothing of it shows
+        data.setVanilla(true);
+        assertFalse(data.hasNewsFor(viewer, 40));
+
+        data.setVanilla(false);
+        assertTrue(data.hasNewsFor(viewer, 40));
+    }
+
+    @Test
+    void copyingDataLeavesTheVanillaSwitchAlone() {
+        var data = new AdditionalMapData();
+        data.setVanilla(true);
+        data.copyFrom(new AdditionalMapData()); // restoring a backup
+        assertTrue(data.isVanilla());
+    }
 }

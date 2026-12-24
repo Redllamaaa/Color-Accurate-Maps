@@ -55,13 +55,16 @@ public class MapItemMixin {
         if (id != null) additionalMapData = level.getServer().overworld().getDataStorage().computeIfAbsent(AdditionalMapData.type(id));
     }
 
-    // Locking a map copies its colors to a new map id, so carry the block data over too.
+    // Locking a map copies its colors to a new map id, so carry the block data and the vanilla switch over too.
     @WrapOperation(method = "lockMap", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;setMapData(Lnet/minecraft/world/level/saveddata/maps/MapId;Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;)V"))
     private static void accuratemaps$copyOnLock(ServerLevel level, MapId newId, MapItemSavedData data, Operation<Void> original, @Local(argsOnly = true) ItemStack map) {
         var oldId = map.get(DataComponents.MAP_ID);
         if (oldId != null) {
             var storage = level.getServer().overworld().getDataStorage();
-            storage.computeIfAbsent(AdditionalMapData.type(newId)).copyFrom(storage.computeIfAbsent(AdditionalMapData.type(oldId)));
+            var oldData = storage.computeIfAbsent(AdditionalMapData.type(oldId));
+            var newData = storage.computeIfAbsent(AdditionalMapData.type(newId));
+            newData.copyFrom(oldData);
+            newData.setVanilla(oldData.isVanilla());
         }
         original.call(level, newId, data);
     }

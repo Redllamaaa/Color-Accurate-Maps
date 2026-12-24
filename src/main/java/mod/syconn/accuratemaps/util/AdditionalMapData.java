@@ -36,6 +36,8 @@ public class AdditionalMapData extends SavedData {
     // Stored as ids in a small palette plus one byte per pixel (0 = unknown, else palette index + 1).
     private List<Identifier> biomePalette = new ArrayList<>();
     private byte[] biomes = new byte[16384];
+    // Set by command: viewers get blank data, which draws as the plain vanilla map. Recording carries on for switching back.
+    private boolean vanilla;
     // Goes up with every change that can show on the map; 0 means nothing was ever recorded. Not saved.
     private int version;
     // What each viewer was last sent. Not saved.
@@ -45,7 +47,8 @@ public class AdditionalMapData extends SavedData {
             Codec.LONG_STREAM.xmap(LongStream::toArray, Arrays::stream).fieldOf("positions").forGetter(data -> data.positions),
             Codec.INT_STREAM.xmap(IntStream::toArray, Arrays::stream).fieldOf("states").forGetter(data -> data.states),
             Identifier.CODEC.listOf().optionalFieldOf("biome_palette", List.of()).forGetter(data -> data.biomePalette),
-            Codec.BYTE_BUFFER.xmap(AdditionalMapData::toArray, ByteBuffer::wrap).optionalFieldOf("biomes").forGetter(data -> Optional.of(data.biomes))
+            Codec.BYTE_BUFFER.xmap(AdditionalMapData::toArray, ByteBuffer::wrap).optionalFieldOf("biomes").forGetter(data -> Optional.of(data.biomes)),
+            Codec.BOOL.optionalFieldOf("vanilla", false).forGetter(data -> data.vanilla)
     ).apply(instance, AdditionalMapData::new));
 
     private static byte[] toArray(ByteBuffer buffer) {
@@ -75,10 +78,11 @@ public class AdditionalMapData extends SavedData {
     public AdditionalMapData() {
     }
 
-    public AdditionalMapData(long[] positions, int[] states, List<Identifier> biomePalette, Optional<byte[]> biomes) {
+    public AdditionalMapData(long[] positions, int[] states, List<Identifier> biomePalette, Optional<byte[]> biomes, boolean vanilla) {
         this.positions = positions;
         this.states = states;
         this.biomePalette = new ArrayList<>(biomePalette);
+        this.vanilla = vanilla;
         this.version = 1;
         this.biomes = biomes.filter(bytes -> bytes.length == 16384).orElseGet(() -> new byte[16384]);
     }
@@ -95,7 +99,18 @@ public class AdditionalMapData extends SavedData {
     }
 
     public void markChanged() {
+        if (!vanilla) version++; // nothing recorded shows while the map is vanilla
+    }
+
+    public boolean isVanilla() {
+        return vanilla;
+    }
+
+    public void setVanilla(boolean vanilla) {
+        if (this.vanilla == vanilla) return;
+        this.vanilla = vanilla;
         version++;
+        setDirty();
     }
 
     /** Whether a viewer is missing changes. Each viewer gets them at most once a second; later changes stay pending until then. */
@@ -128,6 +143,7 @@ public class AdditionalMapData extends SavedData {
         return index == 0 || index > biomePalette.size() ? null : biomePalette.get(index - 1);
     }
 
+    /** Copies what was recorded, but not whether the map is set to vanilla. */
     public void copyFrom(AdditionalMapData other) {
         System.arraycopy(other.positions, 0, positions, 0, positions.length);
         System.arraycopy(other.states, 0, states, 0, states.length);

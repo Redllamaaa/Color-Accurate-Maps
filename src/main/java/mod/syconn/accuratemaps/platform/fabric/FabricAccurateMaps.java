@@ -43,7 +43,7 @@ public class FabricAccurateMaps implements ModInitializer {
 
         // Send a copy: packets are encoded on the network thread, while the server may still be recording into the original.
         var copy = new AdditionalMapData();
-        copy.copyFrom(data);
+        if (!data.isVanilla()) copy.copyFrom(data);
         ServerPlayNetworking.send(player, new ReceiveMap(id, copy));
         data.markSent(player.connection, now);
     }
