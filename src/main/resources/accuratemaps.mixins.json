@@ -5,15 +5,12 @@
     "minVersion": "0.8",
     "client": [
         "client.ClientPacketListenerMixin",
-        "client.MapInstanceMixin",
-        "client.MinecraftMixin"
+        "client.MapInstanceMixin"
     ],
     "injectors": {
         "defaultRequire": 1
     },
     "mixins": [
-        "BrightnessInvoker",
-        "MapColorInvoker",
         "MapItemMixin"
     ]
 }

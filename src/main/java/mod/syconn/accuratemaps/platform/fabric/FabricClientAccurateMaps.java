@@ -49,7 +49,6 @@ public class FabricClientAccurateMaps implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ClientPlayConnectionEvents.JOIN.register(((handler, sender, client) -> {
-            if(ClientAccurateMaps.isStateColorMapEmpty()) ClientAccurateMaps.paintBlockColorMap(client);
             ClientAccurateMaps.clearMapData();
             lastRequestedMapTicks.clear();
         }));
