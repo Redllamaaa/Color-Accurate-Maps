@@ -5,7 +5,6 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import mod.syconn.accuratemaps.util.AdditionalMapColor;
 import mod.syconn.accuratemaps.util.AdditionalMapData;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -138,9 +137,7 @@ public class MapUpgrade {
 
     // Locked maps never send map packets, so push the new data to everyone who can receive it.
     private static void push(CommandSourceStack source, MapId id, AdditionalMapData data) {
-        for (var p : source.getServer().getPlayerList().getPlayers())
-            if (ServerPlayNetworking.canSend(p, FabricAccurateMaps.ReceiveMap.TYPE))
-                ServerPlayNetworking.send(p, new FabricAccurateMaps.ReceiveMap(id, data));
+        for (var p : source.getServer().getPlayerList().getPlayers()) FabricAccurateMaps.send(p, id, data);
     }
 
     private static int ok(CommandSourceStack source, String message) {

@@ -13,11 +13,13 @@ package mod.syconn.accuratemaps.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import mod.syconn.accuratemaps.platform.fabric.FabricAccurateMaps;
 import mod.syconn.accuratemaps.util.AdditionalMapColor;
 import mod.syconn.accuratemaps.util.AdditionalMapData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
@@ -38,6 +40,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 @Mixin(MapItem.class)
 public class MapItemMixin {
@@ -52,6 +55,14 @@ public class MapItemMixin {
     private void loadAdditionalMapData(ItemStack itemStack, ServerLevel level, Entity owner, EquipmentSlot slot, CallbackInfo ci) {
         var id = itemStack.get(DataComponents.MAP_ID);
         if (id != null) additionalMapData = level.getServer().overworld().getDataStorage().computeIfAbsent(AdditionalMapData.type(id));
+    }
+
+    // Vanilla only resends a map when its own colors change. An old map gains biome data without that, so send it to everyone carrying the map.
+    @Inject(method = "inventoryTick", at = @At("TAIL"))
+    private void accuratemaps$resendChanges(ItemStack itemStack, ServerLevel level, Entity owner, EquipmentSlot slot, CallbackInfo ci) {
+        var id = itemStack.get(DataComponents.MAP_ID);
+        if (id != null && owner instanceof ServerPlayer player && additionalMapData.shouldResend(level.getServer().getTickCount()))
+            FabricAccurateMaps.send(player, id, additionalMapData);
     }
 
     // Locking a map copies its colors to a new map id, so carry the block data over too.
@@ -77,7 +88,16 @@ public class MapItemMixin {
         var samples = accuratemaps$samples.get();
         var sample = samples.get(color.id);
         samples.clear();
-        if (sample != null) additionalMapData.setBlock(i, j, sample, level.getBiome(BlockPos.of(sample.pos())).unwrapKey().map(ResourceKey::identifier).orElse(null));
+        if (sample != null) {
+            int pixel = i + j * 128;
+            var oldBlock = Block.stateById(additionalMapData.getStates()[pixel]).getBlock();
+            var oldBiome = additionalMapData.getBiome(pixel);
+            var biome = level.getBiome(BlockPos.of(sample.pos())).unwrapKey().map(ResourceKey::identifier).orElse(null);
+            additionalMapData.setBlock(i, j, sample, biome);
+            // Crops growing or trapdoors flapping don't change the map, so they aren't worth sending.
+            if (!Block.stateById(sample.blockState()).is(oldBlock) || !Objects.equals(oldBiome, biome))
+                additionalMapData.markChanged(level.getServer().getTickCount());
+        }
         return original.call(instance, i, j, b);
     }
 }

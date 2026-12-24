@@ -34,6 +34,8 @@ public class AdditionalMapData extends SavedData {
     // Stored as ids in a small palette plus one byte per pixel (0 = unknown, else palette index + 1).
     private List<Identifier> biomePalette = new ArrayList<>();
     private byte[] biomes = new byte[16384];
+    // Server tick of the last change that can show on the map; not saved.
+    private int changedTick = -100;
 
     public static final Codec<AdditionalMapData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.LONG_STREAM.xmap(LongStream::toArray, Arrays::stream).fieldOf("positions").forGetter(data -> data.positions),
@@ -85,6 +87,15 @@ public class AdditionalMapData extends SavedData {
             biomes[pixel] = biomeIndex;
             setDirty();
         }
+    }
+
+    public void markChanged(int serverTick) {
+        changedTick = serverTick;
+    }
+
+    /** True on one tick per second, for as long as there were changes since the last one. */
+    public boolean shouldResend(int serverTick) {
+        return serverTick % 20 == 0 && serverTick - changedTick <= 20;
     }
 
     private byte biomeIndex(Identifier biome) {

@@ -6,6 +6,7 @@ import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -52,5 +53,20 @@ class AdditionalMapDataTest {
         assertEquals(99L, dst.getPositions()[1 + 2 * 128]);
         assertEquals(PLAINS, dst.getBiome(1 + 2 * 128));
         assertTrue(dst.isDirty());
+    }
+
+    @Test
+    void changesAreResentOnceASecondUntilTheyStop() {
+        var data = new AdditionalMapData();
+        assertFalse(data.shouldResend(0)); // nothing recorded yet, even right after the server starts
+
+        data.markChanged(105);
+        assertFalse(data.shouldResend(106)); // waits for the next full second
+        assertTrue(data.shouldResend(120));
+        assertFalse(data.shouldResend(140)); // no change since, so nothing more is sent
+
+        data.markChanged(160); // recorded by one carrier after another was already checked in the same tick
+        assertTrue(data.shouldResend(180));
+        assertFalse(data.shouldResend(200));
     }
 }

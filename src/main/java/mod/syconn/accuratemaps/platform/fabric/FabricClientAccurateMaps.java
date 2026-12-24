@@ -57,6 +57,8 @@ public class FabricClientAccurateMaps implements ClientModInitializer {
             ClientAccurateMaps.putMapData(payload.id().id(), payload.data());
             var client = context.client();
             if (client.level != null) {
+                // Data the server sent by itself also counts, so exploring doesn't fetch the same map twice.
+                lastRequestedMapTicks.put(payload.id(), client.level.getGameTime());
                 var mapData = client.level.getMapData(payload.id());
                 if (mapData != null) client.getMapTextureManager().update(payload.id(), mapData);
             }

@@ -20,6 +20,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.maps.MapId;
 import org.jetbrains.annotations.NotNull;
 
@@ -35,8 +36,16 @@ public class FabricAccurateMaps implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(RequestMap.TYPE, ((payload, context) -> {
             var id = payload.id();
             var data = context.server().overworld().getDataStorage().computeIfAbsent(AdditionalMapData.type(id));
-            ServerPlayNetworking.send(context.player(), new ReceiveMap(id, data));
+            send(context.player(), id, data);
         }));
+    }
+
+    /** Sends a copy: packets are encoded on the network thread, while the server may still be recording into the original. */
+    public static void send(ServerPlayer player, MapId id, AdditionalMapData data) {
+        if (!ServerPlayNetworking.canSend(player, ReceiveMap.TYPE)) return;
+        var copy = new AdditionalMapData();
+        copy.copyFrom(data);
+        ServerPlayNetworking.send(player, new ReceiveMap(id, copy));
     }
 
     public record ReceiveMap(MapId id, AdditionalMapData data) implements CustomPacketPayload {
