@@ -4,13 +4,13 @@
     "compatibilityLevel": "JAVA_25",
     "minVersion": "0.8",
     "client": [
-        "client.ClientPacketListenerMixin",
         "client.MapInstanceMixin"
     ],
     "injectors": {
         "defaultRequire": 1
     },
     "mixins": [
-        "MapItemMixin"
+        "MapItemMixin",
+        "MapItemSavedDataMixin"
     ]
 }

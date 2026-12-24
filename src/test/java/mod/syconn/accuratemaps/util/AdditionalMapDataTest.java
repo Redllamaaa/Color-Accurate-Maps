@@ -56,17 +56,35 @@ class AdditionalMapDataTest {
     }
 
     @Test
-    void changesAreResentOnceASecondUntilTheyStop() {
+    void viewersGetEveryChangeAtMostOnceASecond() {
         var data = new AdditionalMapData();
-        assertFalse(data.shouldResend(0)); // nothing recorded yet, even right after the server starts
+        Object first = new Object(), second = new Object();
+        assertFalse(data.hasNewsFor(first, 100)); // nothing recorded yet
 
-        data.markChanged(105);
-        assertFalse(data.shouldResend(106)); // waits for the next full second
-        assertTrue(data.shouldResend(120));
-        assertFalse(data.shouldResend(140)); // no change since, so nothing more is sent
+        data.markChanged();
+        assertTrue(data.hasNewsFor(first, 100)); // stays pending until it has really been sent
+        data.markSent(first, 100);
+        assertFalse(data.hasNewsFor(first, 200));
 
-        data.markChanged(160); // recorded by one carrier after another was already checked in the same tick
-        assertTrue(data.shouldResend(180));
-        assertFalse(data.shouldResend(200));
+        data.markChanged();
+        data.markSent(first, 200);
+        data.markChanged(); // right after sending: waits, but isn't dropped
+        assertFalse(data.hasNewsFor(first, 205));
+        assertTrue(data.hasNewsFor(first, 220));
+
+        assertTrue(data.hasNewsFor(second, 205)); // someone else's first look doesn't wait
+    }
+
+    @Test
+    void loadedAndCopiedDataReachesViewers() {
+        var viewer = new Object();
+        var json = AdditionalMapData.CODEC.encodeStart(JsonOps.INSTANCE, new AdditionalMapData()).getOrThrow();
+        assertTrue(AdditionalMapData.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow().hasNewsFor(viewer, 0)); // after a server restart
+
+        var data = new AdditionalMapData();
+        data.markChanged();
+        data.markSent(viewer, 0);
+        data.copyFrom(new AdditionalMapData()); // locking a map, or restoring a backup
+        assertTrue(data.hasNewsFor(viewer, 20));
     }
 }

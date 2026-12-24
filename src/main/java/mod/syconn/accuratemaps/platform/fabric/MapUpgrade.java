@@ -68,7 +68,6 @@ public class MapUpgrade {
         if (backup == null) return fail(source, "No backup exists for this map.");
         var current = storage.computeIfAbsent(AdditionalMapData.type(id));
         current.copyFrom(backup);
-        push(source, id, current);
         return ok(source, "Restored the backup for map " + id.key() + ".");
     }
 
@@ -103,7 +102,7 @@ public class MapUpgrade {
                 else { current.setBlock(px, pz, result, level.getBiome(BlockPos.of(result.pos())).unwrapKey().map(ResourceKey::identifier).orElse(null)); filled++; }
             }
         }
-        push(source, id, current);
+        current.markChanged();
         return ok(source, "Map " + id.key() + ": " + filled + " pixels filled, " + unloaded + " in unloaded chunks, " + mismatched
                 + " changed since the map was made. Re-run near the unloaded parts; '/accuratemaps restore' undoes it.");
     }
@@ -133,11 +132,6 @@ public class MapUpgrade {
         }
         int best = Collections.max(counts.entrySet(), Map.Entry.comparingByValue()).getKey();
         return best == expected ? samples.get(best) : null;
-    }
-
-    // Locked maps never send map packets, so push the new data to everyone who can receive it.
-    private static void push(CommandSourceStack source, MapId id, AdditionalMapData data) {
-        for (var p : source.getServer().getPlayerList().getPlayers()) FabricAccurateMaps.send(p, id, data);
     }
 
     private static int ok(CommandSourceStack source, String message) {

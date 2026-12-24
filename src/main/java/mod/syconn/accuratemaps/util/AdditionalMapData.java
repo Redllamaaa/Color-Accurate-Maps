@@ -22,7 +22,9 @@ import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.WeakHashMap;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 
@@ -34,8 +36,10 @@ public class AdditionalMapData extends SavedData {
     // Stored as ids in a small palette plus one byte per pixel (0 = unknown, else palette index + 1).
     private List<Identifier> biomePalette = new ArrayList<>();
     private byte[] biomes = new byte[16384];
-    // Server tick of the last change that can show on the map; not saved.
-    private int changedTick = -100;
+    // Goes up with every change that can show on the map; 0 means nothing was ever recorded. Not saved.
+    private int version;
+    // What each viewer was last sent. Not saved.
+    private final Map<Object, Sent> sent = new WeakHashMap<>();
 
     public static final Codec<AdditionalMapData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.LONG_STREAM.xmap(LongStream::toArray, Arrays::stream).fieldOf("positions").forGetter(data -> data.positions),
@@ -75,6 +79,7 @@ public class AdditionalMapData extends SavedData {
         this.positions = positions;
         this.states = states;
         this.biomePalette = new ArrayList<>(biomePalette);
+        this.version = 1;
         this.biomes = biomes.filter(bytes -> bytes.length == 16384).orElseGet(() -> new byte[16384]);
     }
 
@@ -89,13 +94,21 @@ public class AdditionalMapData extends SavedData {
         }
     }
 
-    public void markChanged(int serverTick) {
-        changedTick = serverTick;
+    public void markChanged() {
+        version++;
     }
 
-    /** True on one tick per second, for as long as there were changes since the last one. */
-    public boolean shouldResend(int serverTick) {
-        return serverTick % 20 == 0 && serverTick - changedTick <= 20;
+    /** Whether a viewer is missing changes. Each viewer gets them at most once a second; later changes stay pending until then. */
+    public boolean hasNewsFor(Object viewer, int serverTick) {
+        var last = sent.get(viewer);
+        return last == null ? version > 0 : last.version != version && serverTick - last.tick >= 20;
+    }
+
+    public void markSent(Object viewer, int serverTick) {
+        sent.put(viewer, new Sent(version, serverTick));
+    }
+
+    private record Sent(int version, int tick) {
     }
 
     private byte biomeIndex(Identifier biome) {
@@ -120,6 +133,7 @@ public class AdditionalMapData extends SavedData {
         System.arraycopy(other.states, 0, states, 0, states.length);
         System.arraycopy(other.biomes, 0, biomes, 0, biomes.length);
         biomePalette = new ArrayList<>(other.biomePalette);
+        markChanged();
         setDirty();
     }
 

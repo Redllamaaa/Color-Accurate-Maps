@@ -3,7 +3,6 @@ package mod.syconn.accuratemaps.mixin.client;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.platform.NativeImage;
 import mod.syconn.accuratemaps.client.ClientAccurateMaps;
-import mod.syconn.accuratemaps.platform.fabric.FabricClientAccurateMaps;
 import net.minecraft.client.resources.MapTextureManager;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import org.spongepowered.asm.mixin.Mixin;
@@ -25,7 +24,6 @@ public class MapInstanceMixin {
     @Inject(at = @At("TAIL"), method = "<init>")
     private void accuratemaps$afterInit(MapTextureManager manager, int id, MapItemSavedData data, CallbackInfo ci) {
         this.id = id;
-        FabricClientAccurateMaps.onMapDisplayed(id);
     }
 
     // Vanilla still draws and uploads the map itself, so other mods' hooks on that keep running; this only recolors the finished image.

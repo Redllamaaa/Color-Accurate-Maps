@@ -30,37 +30,27 @@ public class FabricAccurateMaps implements ModInitializer {
     public void onInitialize() {
         MapUpgrade.register();
 
-        PayloadTypeRegistry.serverboundPlay().register(RequestMap.TYPE, RequestMap.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ReceiveMap.TYPE, ReceiveMap.CODEC);
-
-        ServerPlayNetworking.registerGlobalReceiver(RequestMap.TYPE, ((payload, context) -> {
-            var id = payload.id();
-            var data = context.server().overworld().getDataStorage().computeIfAbsent(AdditionalMapData.type(id));
-            send(context.player(), id, data);
-        }));
     }
 
-    /** Sends a copy: packets are encoded on the network thread, while the server may still be recording into the original. */
-    public static void send(ServerPlayer player, MapId id, AdditionalMapData data) {
-        if (!ServerPlayNetworking.canSend(player, ReceiveMap.TYPE)) return;
+    /** Sends a player whatever they are missing of a map vanilla is keeping them updated on. Clients can't ask for data themselves. */
+    public static void sendNews(ServerPlayer player, MapId id) {
+        var server = player.level().getServer();
+        var data = server.overworld().getDataStorage().get(AdditionalMapData.type(id));
+        int now = server.getTickCount();
+        // The connection lives exactly as long as the client keeps its data. Right after joining, canSend can still be false.
+        if (data == null || !data.hasNewsFor(player.connection, now) || !ServerPlayNetworking.canSend(player, ReceiveMap.TYPE)) return;
+
+        // Send a copy: packets are encoded on the network thread, while the server may still be recording into the original.
         var copy = new AdditionalMapData();
         copy.copyFrom(data);
         ServerPlayNetworking.send(player, new ReceiveMap(id, copy));
+        data.markSent(player.connection, now);
     }
 
     public record ReceiveMap(MapId id, AdditionalMapData data) implements CustomPacketPayload {
         public static final CustomPacketPayload.Type<ReceiveMap> TYPE = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("accuratemaps", "receive_color_accurate_map"));
         public static final StreamCodec<RegistryFriendlyByteBuf, ReceiveMap> CODEC = StreamCodec.composite(MapId.STREAM_CODEC, ReceiveMap::id, ByteBufCodecs.fromCodec(AdditionalMapData.CODEC, NbtAccounter::defaultQuota), ReceiveMap::data, ReceiveMap::new);
-
-        @Override
-        public @NotNull Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
-    public record RequestMap(MapId id) implements CustomPacketPayload {
-        public static final CustomPacketPayload.Type<RequestMap> TYPE = new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("accuratemaps", "request_color_accurate_map"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, RequestMap> CODEC = StreamCodec.composite(MapId.STREAM_CODEC, RequestMap::id, RequestMap::new);
 
         @Override
         public @NotNull Type<? extends CustomPacketPayload> type() {

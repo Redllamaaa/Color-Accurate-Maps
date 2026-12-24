@@ -13,13 +13,11 @@ package mod.syconn.accuratemaps.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
-import mod.syconn.accuratemaps.platform.fabric.FabricAccurateMaps;
 import mod.syconn.accuratemaps.util.AdditionalMapColor;
 import mod.syconn.accuratemaps.util.AdditionalMapData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
@@ -57,14 +55,6 @@ public class MapItemMixin {
         if (id != null) additionalMapData = level.getServer().overworld().getDataStorage().computeIfAbsent(AdditionalMapData.type(id));
     }
 
-    // Vanilla only resends a map when its own colors change. An old map gains biome data without that, so send it to everyone carrying the map.
-    @Inject(method = "inventoryTick", at = @At("TAIL"))
-    private void accuratemaps$resendChanges(ItemStack itemStack, ServerLevel level, Entity owner, EquipmentSlot slot, CallbackInfo ci) {
-        var id = itemStack.get(DataComponents.MAP_ID);
-        if (id != null && owner instanceof ServerPlayer player && additionalMapData.shouldResend(level.getServer().getTickCount()))
-            FabricAccurateMaps.send(player, id, additionalMapData);
-    }
-
     // Locking a map copies its colors to a new map id, so carry the block data over too.
     @WrapOperation(method = "lockMap", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;setMapData(Lnet/minecraft/world/level/saveddata/maps/MapId;Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;)V"))
     private static void accuratemaps$copyOnLock(ServerLevel level, MapId newId, MapItemSavedData data, Operation<Void> original, @Local(argsOnly = true) ItemStack map) {
@@ -96,7 +86,7 @@ public class MapItemMixin {
             additionalMapData.setBlock(i, j, sample, biome);
             // Crops growing or trapdoors flapping don't change the map, so they aren't worth sending.
             if (!Block.stateById(sample.blockState()).is(oldBlock) || !Objects.equals(oldBiome, biome))
-                additionalMapData.markChanged(level.getServer().getTickCount());
+                additionalMapData.markChanged();
         }
         return original.call(instance, i, j, b);
     }
