@@ -35,7 +35,7 @@ public class ClientAccurateMaps {
     public static void recolor(NativeImage pixels, MapItemSavedData data, AdditionalMapData additionalData) {
         var level = Minecraft.getInstance().level;
         var biomes = level.registryAccess().lookupOrThrow(Registries.BIOME);
-        var plains = new FixedBiomeTintGetter(biomes.getValueOrThrow(Biomes.PLAINS));
+        var plains = FixedBiomeTintGetter.vanillaPlains(biomes.getValueOrThrow(Biomes.PLAINS));
 
         for (int k = 0; k < data.colors.length; k++) {
             int packed = data.colors[k] & 255;

@@ -1,5 +1,7 @@
 package mod.syconn.accuratemaps.client;
 
+import net.minecraft.client.renderer.BiomeColors;
+import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -33,5 +35,13 @@ class ClientAccurateMapsTest {
         assertEquals(0xADAC34, ClientAccurateMaps.shift(GRASS, 0xFFBFB755, PLAINS_GRASS));
         assertEquals(WATER, ClientAccurateMaps.water(WATER, 0xFF000000 | PLAINS_WATER, PLAINS_WATER));
         assertEquals(0x617B64, ClientAccurateMaps.water(WATER, 0xFF617B64, 0xFF000000 | PLAINS_WATER));
+    }
+
+    @Test
+    void baselineIsVanillaPlainsWhateverPacksChange() {
+        var plains = FixedBiomeTintGetter.vanillaPlains(null); // no biome: these must not depend on the loaded one
+        assertEquals(PLAINS_GRASS, plains.getBlockTint(BlockPos.ZERO, BiomeColors.GRASS_COLOR_RESOLVER));
+        assertEquals(PLAINS_FOLIAGE, plains.getBlockTint(BlockPos.ZERO, BiomeColors.FOLIAGE_COLOR_RESOLVER));
+        assertEquals(PLAINS_WATER, plains.getBlockTint(BlockPos.ZERO, BiomeColors.WATER_COLOR_RESOLVER));
     }
 }
